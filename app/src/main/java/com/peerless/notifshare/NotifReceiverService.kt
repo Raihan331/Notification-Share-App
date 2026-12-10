@@ -8,11 +8,15 @@ import android.content.Intent
 import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.net.HttpURLConnection
 import java.net.URL
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import kotlin.concurrent.thread
 
 class NotifReceiverService : Service() {
@@ -67,13 +71,24 @@ class NotifReceiverService : Service() {
                             val title = data.optString("title", "New Notification")
                             val text = data.optString("text", "")
 
+                            // ১. ব্লক করা অ্যাপ কি না তা চেক করা
+                            val prefs = getSharedPreferences("notif_share", MODE_PRIVATE)
+                            val blockedSet = prefs.getStringSet("blocked_apps", emptySet()) ?: emptySet()
+                            val isBlocked = blockedSet.any { blockedName ->
+                                app.equals(blockedName.trim(), ignoreCase = true) ||
+                                app.lowercase().contains(blockedName.trim().lowercase())
+                            }
+                            if (isBlocked) continue
+
+                            // ২. নোটিফিকেশন ফোনে সেভ করা (ডিলিট ও ক্লিয়ার করার জন্য)
+                            saveNotificationToStorage(app, title, text)
+
+                            // ৩. স্ট্যাটাস বারে নোটিফিকেশন দেখানো
                             showReceivedNotification(app, title, text)
 
+                            // ৪. অ্যাপ খোলা থাকলে UI রিফ্রেশ করা
                             val uiIntent = Intent("com.peerless.notifshare.NEW_NOTIF")
                             uiIntent.setPackage(packageName)
-                            uiIntent.putExtra("app", app)
-                            uiIntent.putExtra("title", title)
-                            uiIntent.putExtra("text", text)
                             sendBroadcast(uiIntent)
                         } catch (_: Exception) { }
                     }
@@ -84,6 +99,21 @@ class NotifReceiverService : Service() {
                 try { Thread.sleep(3000) } catch (_: InterruptedException) {}
             }
         }
+    }
+
+    private fun saveNotificationToStorage(app: String, title: String, text: String) {
+        val prefs = getSharedPreferences("notif_share", MODE_PRIVATE)
+        val arr = JSONArray(prefs.getString("saved_notifs", "[]") ?: "[]")
+        val timeStr = SimpleDateFormat("hh:mm a", Locale.getDefault()).format(Date())
+
+        val obj = JSONObject()
+        obj.put("app", app)
+        obj.put("title", title)
+        obj.put("text", text)
+        obj.put("time", timeStr)
+
+        arr.put(obj)
+        prefs.edit().putString("saved_notifs", arr.toString()).apply()
     }
 
     private fun showReceivedNotification(app: String, title: String, text: String) {
