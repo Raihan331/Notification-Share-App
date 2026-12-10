@@ -1,228 +1,201 @@
-package com.peerless.notifshare
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#F4F6F9"
+    android:padding="16dp">
 
-import android.Manifest
-import android.app.AlertDialog
-import android.content.BroadcastReceiver
-import android.content.ComponentName
-import android.content.Context
-import android.content.Intent
-import android.content.IntentFilter
-import android.content.pm.PackageManager
-import android.graphics.Color
-import android.os.Build
-import android.os.Bundle
-import android.provider.Settings
-import android.text.TextUtils
-import android.view.View
-import android.widget.*
-import androidx.appcompat.app.AppCompatActivity
-import androidx.core.app.ActivityCompat
-import androidx.core.content.ContextCompat
-import kotlin.random.Random
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
 
-class MainActivity : AppCompatActivity() {
+        <!-- হেডার -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="#1A237E"
+            android:orientation="vertical"
+            android:padding="18dp"
+            android:layout_marginBottom="16dp">
 
-    private lateinit var layoutShare: LinearLayout
-    private lateinit var layoutReceive: LinearLayout
-    private lateinit var etSecretCode: EditText
-    private lateinit var tvGeneratedCode: TextView
-    private lateinit var tvStatus: TextView
-    private lateinit var receivedListLayout: LinearLayout
-    private lateinit var btnStartShare: Button
-    private lateinit var btnStopShare: Button
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="PEERLESS Notif Share"
+                android:textColor="#FFFFFF"
+                android:textSize="22sp"
+                android:textStyle="bold" />
 
-    private val notifUpdateReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context?, intent: Intent?) {
-            val appName = intent?.getStringExtra("app") ?: "Notification"
-            val title = intent?.getStringExtra("title") ?: ""
-            val text = intent?.getStringExtra("text") ?: ""
-            addNotificationCard(appName, title, text)
-        }
-    }
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Live Device Notification Bridge • Rayhan Mustakim"
+                android:textColor="#C5CAE9"
+                android:textSize="13sp"
+                android:layout_marginTop="4dp" />
+        </LinearLayout>
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_main)
+        <!-- দুইটি মূল মোড বাটন -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:weightSum="2"
+            android:layout_marginBottom="16dp">
 
-        layoutShare = findViewById(R.id.layoutShare)
-        layoutReceive = findViewById(R.id.layoutReceive)
-        etSecretCode = findViewById(R.id.etSecretCode)
-        tvGeneratedCode = findViewById(R.id.tvGeneratedCode)
-        tvStatus = findViewById(R.id.tvStatus)
-        receivedListLayout = findViewById(R.id.receivedListLayout)
-        btnStartShare = findViewById(R.id.btnStartShare)
-        btnStopShare = findViewById(R.id.btnStopShare)
+            <Button
+                android:id="@+id/btnModeShare"
+                android:layout_width="0dp"
+                android:layout_height="55dp"
+                android:layout_weight="1"
+                android:text="📤 Share করুন"
+                android:textStyle="bold"
+                android:backgroundTint="#0288D1"
+                android:textColor="#FFFFFF"
+                android:layout_marginEnd="6dp" />
 
-        val btnModeShare: Button = findViewById(R.id.btnModeShare)
-        val btnModeReceive: Button = findViewById(R.id.btnModeReceive)
-        val btnNewCode: Button = findViewById(R.id.btnNewCode)
-        val btnStopReceive: Button = findViewById(R.id.btnStopReceive)
+            <Button
+                android:id="@+id/btnModeReceive"
+                android:layout_width="0dp"
+                android:layout_height="55dp"
+                android:layout_weight="1"
+                android:text="📥 Receive করুন"
+                android:textStyle="bold"
+                android:backgroundTint="#2E7D32"
+                android:textColor="#FFFFFF"
+                android:layout_marginStart="6dp" />
+        </LinearLayout>
 
-        // শুরুতেই পারমিশন পপ-আপ দেখানো
-        checkAndRequestPermissions()
+        <!-- SHARE প্যানেল -->
+        <LinearLayout
+            android:id="@+id/layoutShare"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:background="#FFFFFF"
+            android:padding="16dp"
+            android:visibility="visible">
 
-        val prefs = getSharedPreferences("notif_share", MODE_PRIVATE)
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="অন্য ডিভাইসে নোটিফিকেশন পাঠান"
+                android:textSize="17sp"
+                android:textStyle="bold"
+                android:textColor="#0288D1"
+                android:layout_marginBottom="8dp" />
 
-        // Share মোডে যাওয়া
-        btnModeShare.setOnClickListener {
-            layoutShare.visibility = View.VISIBLE
-            layoutReceive.visibility = View.GONE
-            if (!isNotificationListenerEnabled()) {
-                showListenerPermissionDialog()
-            }
-        }
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="রিসিভার ফোনের গোপন কোডটি নিচে লিখে কানেক্ট করুন:"
+                android:textSize="14sp"
+                android:layout_marginBottom="10dp" />
 
-        // Receive মোডে চাপ দিলেই গোপন কোড জেনারেট হবে এবং রিসিভিং শুরু হবে
-        btnModeReceive.setOnClickListener {
-            layoutShare.visibility = View.GONE
-            layoutReceive.visibility = View.VISIBLE
+            <EditText
+                android:id="@+id/etSecretCode"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="গোপন কোড দিন (যেমন: 482910)"
+                android:inputType="number"
+                android:maxLength="6"
+                android:textSize="18sp"
+                android:padding="12dp"
+                android:background="@android:drawable/edit_text"
+                android:layout_marginBottom="12dp" />
 
-            // শেয়ারিং চালু থাকলে বন্ধ করা
-            prefs.edit().putBoolean("is_sharing", false).apply()
+            <Button
+                android:id="@+id/btnStartShare"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Connect &amp; Start Sharing"
+                android:backgroundTint="#0288D1"
+                android:textColor="#FFFFFF" />
 
-            var code = prefs.getString("receive_code", null)
-            if (code == null) {
-                code = generateSecretCode()
-                prefs.edit().putString("receive_code", code).apply()
-            }
-            tvGeneratedCode.text = code
-            startReceivingService(code)
-        }
+            <Button
+                android:id="@+id/btnStopShare"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Stop Sharing"
+                android:backgroundTint="#D32F2F"
+                android:textColor="#FFFFFF"
+                android:visibility="gone"
+                android:layout_marginTop="8dp" />
+        </LinearLayout>
 
-        // নতুন কোড জেনারেট বাটন
-        btnNewCode.setOnClickListener {
-            val newCode = generateSecretCode()
-            prefs.edit().putString("receive_code", newCode).apply()
-            tvGeneratedCode.text = newCode
-            startReceivingService(newCode)
-            Toast.makeText(this, "নতুন কোড তৈরি হয়েছে: $newCode", Toast.LENGTH_SHORT).show()
-        }
+        <!-- RECEIVE প্যানেল -->
+        <LinearLayout
+            android:id="@+id/layoutReceive"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:background="#FFFFFF"
+            android:padding="16dp"
+            android:visibility="gone">
 
-        // Share শুরু করা
-        btnStartShare.setOnClickListener {
-            if (!isNotificationListenerEnabled()) {
-                showListenerPermissionDialog()
-                return@setOnClickListener
-            }
-            val code = etSecretCode.text.toString().trim()
-            if (code.length < 4) {
-                Toast.makeText(this, "সঠিক গোপন কোডটি লিখুন", Toast.LENGTH_SHORT).show()
-                return@setOnClickListener
-            }
-            prefs.edit()
-                .putString("share_code", code)
-                .putBoolean("is_sharing", true)
-                .apply()
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="নোটিফিকেশন রিসিভ মোড"
+                android:textSize="17sp"
+                android:textStyle="bold"
+                android:textColor="#2E7D32"
+                android:layout_marginBottom="8dp" />
 
-            btnStartShare.visibility = View.GONE
-            btnStopShare.visibility = View.VISIBLE
-            tvStatus.text = "স্ট্যাটাস: 🟢 কোড [$code]-এ নোটিফিকেশন শেয়ার হচ্ছে..."
-            Toast.makeText(this, "কানেক্ট হয়েছে! এখন নোটিফিকেশন শেয়ার হবে।", Toast.LENGTH_SHORT).show()
-        }
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="আপনার গোপন কানেকশন কোড (অন্য ফোনে এই কোডটি দিন):"
+                android:textSize="14sp" />
 
-        // Share বন্ধ করা
-        btnStopShare.setOnClickListener {
-            prefs.edit().putBoolean("is_sharing", false).apply()
-            btnStartShare.visibility = View.VISIBLE
-            btnStopShare.visibility = View.GONE
-            tvStatus.text = "স্ট্যাটাস: 🔴 শেয়ারিং বন্ধ আছে"
-        }
+            <TextView
+                android:id="@+id/tvGeneratedCode"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="------"
+                android:textSize="32sp"
+                android:textStyle="bold"
+                android:gravity="center"
+                android:textColor="#1A237E"
+                android:background="#E8EAF6"
+                android:padding="14dp"
+                android:layout_marginTop="10dp"
+                android:layout_marginBottom="10dp" />
 
-        // Receive বন্ধ করা
-        btnStopReceive.setOnClickListener {
-            stopService(Intent(this, NotifReceiverService::class.java))
-            tvStatus.text = "স্ট্যাটাস: 🔴 রিসিভিং বন্ধ করা হয়েছে"
-            Toast.makeText(this, "রিসিভিং বন্ধ হয়েছে", Toast.LENGTH_SHORT).show()
-        }
-    }
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:weightSum="2">
 
-    private fun generateSecretCode(): String {
-        return Random.nextInt(100000, 999999).toString()
-    }
+                <Button
+                    android:id="@+id/btnNewCode"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="🔄 নতুন কোড"
+                    android:textSize="13sp"
+                    android:backgroundTint="#455A64"
+                    android:textColor="#FFFFFF"
+                    android:layout_marginEnd="4dp" />
 
-    private fun startReceivingService(code: String) {
-        val intent = Intent(this, NotifReceiverService::class.java)
-        intent.putExtra("code", code)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            startForegroundService(intent)
-        } else {
-            startService(intent)
-        }
-        tvStatus.text = "স্ট্যাটাস: 🟢 কোড [$code] দিয়ে নোটিফিকেশন রিসিভ হচ্ছে..."
-    }
+                <Button
+                    android:id="@+id/btnManageBlocked"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="🚫 অ্যাপ ব্লক লিস্ট"
+                    android:textSize="13sp"
+                    android:backgroundTint="#E65100"
+                    android:textColor="#FFFFFF"
+                    android:layout_marginStart="4dp" />
+            </LinearLayout>
 
-    private fun addNotificationCard(app: String, title: String, text: String) {
-        val card = LinearLayout(this)
-        card.orientation = LinearLayout.VERTICAL
-        card.setPadding(24, 20, 24, 20)
-        card.setBackgroundColor(Color.parseColor("#E8F5E9"))
-        val params = LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            LinearLayout.LayoutParams.WRAP_CONTENT
-        )
-        params.setMargins(0, 0, 0, 14)
-        card.layoutParams = params
-
-        val tv = TextView(this)
-        tv.text = "📱 $app\n📌 $title\n💬 $text"
-        tv.setTextColor(Color.BLACK)
-        tv.textSize = 14f
-        card.addView(tv)
-
-        receivedListLayout.addView(card, 0)
-    }
-
-    // শুরুতেই পারমিশন পপ-আপ দেখানোর ফাংশন
-    private fun checkAndRequestPermissions() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 101)
-            }
-        }
-        if (!isNotificationListenerEnabled()) {
-            showListenerPermissionDialog()
-        }
-    }
-
-    private fun showListenerPermissionDialog() {
-        AlertDialog.Builder(this)
-            .setTitle("পারমিশন প্রয়োজন")
-            .setMessage("নোটিফিকেশন শেয়ার করার জন্য 'Peerless Notif Share' অ্যাপটির Notification Access পারমিশন অন করে দিন।")
-            .setCancelable(false)
-            .setPositiveButton("Allow করুন") { _, _ ->
-                startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-            }
-            .setNegativeButton("পরে", null)
-            .show()
-    }
-
-    private fun isNotificationListenerEnabled(): Boolean {
-        val pkgName = packageName
-        val flat = Settings.Secure.getString(contentResolver, "enabled_notification_listeners")
-        if (!TextUtils.isEmpty(flat)) {
-            val names = flat.split(":")
-            for (name in names) {
-                val cn = ComponentName.unflattenFromString(name)
-                if (cn != null && TextUtils.equals(pkgName, cn.packageName)) {
-                    return true
-                }
-            }
-        }
-        return false
-    }
-
-    override fun onResume() {
-        super.onResume()
-        val filter = IntentFilter("com.peerless.notifshare.NEW_NOTIF")
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            registerReceiver(notifUpdateReceiver, filter, RECEIVER_NOT_EXPORTED)
-        } else {
-            registerReceiver(notifUpdateReceiver, filter)
-        }
-    }
-
-    override fun onPause() {
-        super.onPause()
-        unregisterReceiver(notifUpdateReceiver)
-    }
-}
+            <Button
+                android:id="@+id/btnStopReceive"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Stop Receiving"
+                android:backgroundTint="#D32F2F"
+                android:textColor="#FFFFFF"
