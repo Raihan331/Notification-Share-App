@@ -163,13 +163,34 @@
                 android:layout_marginTop="10dp"
                 android:layout_marginBottom="10dp" />
 
-            <Button
-                android:id="@+id/btnNewCode"
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="🔄 নতুন কোড জেনারেট করুন"
-                android:backgroundTint="#455A64"
-                android:textColor="#FFFFFF" />
+                android:orientation="horizontal"
+                android:weightSum="2">
+
+                <Button
+                    android:id="@+id/btnNewCode"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="🔄 নতুন কোড"
+                    android:textSize="13sp"
+                    android:backgroundTint="#455A64"
+                    android:textColor="#FFFFFF"
+                    android:layout_marginEnd="4dp" />
+
+                <Button
+                    android:id="@+id/btnManageBlocked"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="🚫 অ্যাপ ব্লক লিস্ট"
+                    android:textSize="13sp"
+                    android:backgroundTint="#E65100"
+                    android:textColor="#FFFFFF"
+                    android:layout_marginStart="4dp" />
+            </LinearLayout>
 
             <Button
                 android:id="@+id/btnStopReceive"
@@ -180,14 +201,32 @@
                 android:textColor="#FFFFFF"
                 android:layout_marginTop="8dp" />
 
-            <TextView
-                android:layout_width="wrap_content"
+            <!-- লিস্ট হেডার এবং Clear All বাটন -->
+            <LinearLayout
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="রিসিভ হওয়া নোটিফিকেশন লিস্ট:"
-                android:textStyle="bold"
-                android:textSize="16sp"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
                 android:layout_marginTop="18dp"
-                android:layout_marginBottom="8dp" />
+                android:layout_marginBottom="10dp">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="রিসিভ হওয়া নোটিফিকেশন:"
+                    android:textStyle="bold"
+                    android:textSize="16sp" />
+
+                <Button
+                    android:id="@+id/btnClearAll"
+                    android:layout_width="wrap_content"
+                    android:layout_height="40dp"
+                    android:text="🧹 Clear All"
+                    android:textSize="12sp"
+                    android:backgroundTint="#B71C1C"
+                    android:textColor="#FFFFFF" />
+            </LinearLayout>
 
             <LinearLayout
                 android:id="@+id/receivedListLayout"
