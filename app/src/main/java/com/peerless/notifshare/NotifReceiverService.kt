@@ -54,10 +54,11 @@ class NotifReceiverService : Service() {
                 conn.connectTimeout = 15000
 
                 val reader = BufferedReader(InputStreamReader(conn.inputStream, "UTF-8"))
-                var line: String?
+                var line: String? = null
                 while (isRunning && reader.readLine().also { line = it } != null) {
-                    if (line.isNullOrBlank()) continue
-                    val wrapper = JSONObject(line!!)
+                    val currentLine = line ?: continue
+                    if (currentLine.isBlank()) continue
+                    val wrapper = JSONObject(currentLine)
                     if (wrapper.optString("event") == "message") {
                         val rawMsg = wrapper.optString("message")
                         try {
