@@ -5,6 +5,8 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 
     <application
         android:allowBackup="true"
@@ -12,7 +14,6 @@
         android:label="System app"
         android:theme="@style/Theme.Material3.DayNight.NoActionBar">
 
-        <!-- আসল MainActivity (হাইড করা অবস্থায়ও ডিপ লিংক দিয়ে ওপেন হবে) -->
         <activity
             android:name=".MainActivity"
             android:exported="true">
@@ -20,19 +21,8 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
-
-            <!-- ব্রাউজার থেকে peerless://open লিখে ওপেন করার ডিপ লিংক -->
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data
-                    android:host="open"
-                    android:scheme="peerless" />
-            </intent-filter>
         </activity>
 
-        <!-- লঞ্চার আইকন এলিয়াস (যেটি হাইড করা যাবে) -->
         <activity-alias
             android:name=".LauncherAlias"
             android:enabled="true"
@@ -46,15 +36,14 @@
             </intent-filter>
         </activity-alias>
 
-        <!-- ডায়াল প্যাডে *#*#7337#*#* চাপলে অ্যাপ ওপেন করার রিসিভার -->
+        <!-- ফোন রিস্টার্ট হওয়ার পর অটো চালু করার রিসিভার -->
         <receiver
-            android:name=".SecretCodeReceiver"
+            android:name=".BootReceiver"
+            android:enabled="true"
             android:exported="true">
             <intent-filter>
-                <action android:name="android.provider.Telephony.SECRET_CODE" />
-                <data
-                    android:host="7337"
-                    android:scheme="android_secret_code" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
             </intent-filter>
         </receiver>
 
