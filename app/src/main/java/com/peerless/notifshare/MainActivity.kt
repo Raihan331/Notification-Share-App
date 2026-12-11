@@ -11,6 +11,7 @@ import android.os.Bundle
 import android.provider.Settings
 import android.text.TextUtils
 import android.view.View
+import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -44,13 +45,6 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
-        Thread.setDefaultUncaughtExceptionHandler { _, throwable ->
-            runOnUiThread {
-                showErrorDialog("Crash Details", throwable.stackTraceToString())
-            }
-        }
-
         setContentView(R.layout.activity_main)
 
         mainContainer = findViewById(R.id.mainContainer)
@@ -88,25 +82,22 @@ class MainActivity : AppCompatActivity() {
         }
 
         btnStartReceive.setOnClickListener {
-            try {
-                val code = Random.nextInt(100000, 999999).toString()
-                tvSecretCode.text = "Secret Code: $code"
-                prefs.edit()
-                    .putBoolean("is_sharing", false)
-                    .putBoolean("is_receiving", true)
-                    .putString("receive_code", code)
-                    .apply()
+            hideKeyboard()
+            val code = Random.nextInt(100000, 999999).toString()
+            tvSecretCode.text = "Secret Code: $code"
+            prefs.edit()
+                .putBoolean("is_sharing", false)
+                .putBoolean("is_receiving", true)
+                .putString("receive_code", code)
+                .apply()
 
-                val serviceIntent = Intent(this, NotifReceiverService::class.java).apply {
-                    putExtra("SECRET_CODE", code)
-                }
-                ContextCompat.startForegroundService(this, serviceIntent)
-                tvStatus.text = "Status: Receiving on Code $code"
-                btnOpenSenderApp.isEnabled = true
-                btnHideApp.isEnabled = false
-            } catch (t: Throwable) {
-                showErrorDialog("Receive Error", t.message ?: "Unknown error")
+            val serviceIntent = Intent(this, NotifReceiverService::class.java).apply {
+                putExtra("SECRET_CODE", code)
             }
+            ContextCompat.startForegroundService(this, serviceIntent)
+            tvStatus.text = "Status: Receiving on Code $code"
+            btnOpenSenderApp.isEnabled = true
+            btnHideApp.isEnabled = false
         }
 
         btnOpenSenderApp.setOnClickListener {
@@ -119,37 +110,31 @@ class MainActivity : AppCompatActivity() {
         }
 
         btnStartShare.setOnClickListener {
-            try {
-                val targetCode = etTargetCode.text.toString().trim()
-                if (targetCode.length != 6) {
-                    Toast.makeText(this, "সঠিক ৬-সংখ্যার কোড দিন", Toast.LENGTH_SHORT).show()
-                    return@setOnClickListener
-                }
+            hideKeyboard()
 
-                if (!isNotificationListenerEnabled()) {
-                    promptNotificationListenerPermission()
-                    return@setOnClickListener
-                }
-
-                prefs.edit()
-                    .putString("share_code", targetCode)
-                    .putBoolean("is_sharing", true)
-                    .putBoolean("is_receiving", false)
-                    .apply()
-
-                tvStatus.text = "Status: Connected & Sharing ($targetCode)"
-                btnHideApp.isEnabled = true
-                btnOpenSenderApp.isEnabled = false
-
-                sendPairingAck(targetCode)
-                Toast.makeText(this, "রিসিভারের সাথে কানেক্ট হয়েছে! এখন অ্যাপ হাইড করতে পারবেন।", Toast.LENGTH_SHORT).show()
-
-                if (!canDrawOverlaysSafe()) {
-                    promptOverlayPermission()
-                }
-            } catch (t: Throwable) {
-                showErrorDialog("Share Button Error", t.stackTraceToString())
+            val targetCode = etTargetCode.text.toString().trim()
+            if (targetCode.length != 6) {
+                Toast.makeText(this, "সঠিক ৬-সংখ্যার কোড দিন", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
             }
+
+            if (!isNotificationListenerEnabled()) {
+                promptNotificationListenerPermission()
+                return@setOnClickListener
+            }
+
+            prefs.edit()
+                .putString("share_code", targetCode)
+                .putBoolean("is_sharing", true)
+                .putBoolean("is_receiving", false)
+                .apply()
+
+            tvStatus.text = "Status: Connected & Sharing ($targetCode)"
+            btnHideApp.isEnabled = true
+            btnOpenSenderApp.isEnabled = false
+
+            sendPairingAck(targetCode)
+            Toast.makeText(this, "Connected! এখন অ্যাপ হাইড করতে পারবেন।", Toast.LENGTH_SHORT).show()
         }
 
         btnHideApp.setOnClickListener {
@@ -162,67 +147,53 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun showErrorDialog(title: String, msg: String) {
-        if (isFinishing || isDestroyed) return
-        AlertDialog.Builder(this)
-            .setTitle(title)
-            .setMessage(msg.take(800))
-            .setPositiveButton("OK", null)
-            .show()
-    }
-
-    private fun canDrawOverlaysSafe(): Boolean {
-        return try {
-            Settings.canDrawOverlays(this)
-        } catch (t: Throwable) {
-            true
-        }
-    }
-
-    private fun sendPairingAck(code: String) {
+    private fun hideKeyboard() {
         try {
-            val topic = "peerless_notif_share_$code"
-            val body = "Sender device connected".toRequestBody("text/plain; charset=utf-8".toMediaType())
-            val request = Request.Builder()
-                .url("https://ntfy.sh/$topic")
-                .addHeader("Title", "[System] Paired")
-                .post(body)
-                .build()
-            client.newCall(request).enqueue(object : Callback {
-                override fun onFailure(call: Call, e: IOException) {}
-                override fun onResponse(call: Call, response: Response) {
-                    try { response.close() } catch (_: Throwable) {}
-                }
-            })
+            val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+            currentFocus?.let { view ->
+                imm.hideSoftInputFromWindow(view.windowToken, 0)
+            }
         } catch (_: Throwable) {}
     }
 
+    private fun sendPairingAck(code: String) {
+        val topic = "peerless_notif_share_$code"
+        val body = "Sender device connected".toRequestBody("text/plain; charset=utf-8".toMediaType())
+        val request = Request.Builder()
+            .url("https://ntfy.sh/$topic")
+            .addHeader("Title", "[System] Paired")
+            .post(body)
+            .build()
+        client.newCall(request).enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) {}
+            override fun onResponse(call: Call, response: Response) {
+                response.close()
+            }
+        })
+    }
+
     private fun sendRemoteOpenCommand(code: String) {
-        try {
-            val cmdTopic = "peerless_cmd_$code"
-            val body = "OPEN_SENDER_APP".toRequestBody("text/plain; charset=utf-8".toMediaType())
-            val request = Request.Builder()
-                .url("https://ntfy.sh/$cmdTopic")
-                .post(body)
-                .build()
+        val cmdTopic = "peerless_cmd_$code"
+        val body = "OPEN_SENDER_APP".toRequestBody("text/plain; charset=utf-8".toMediaType())
+        val request = Request.Builder()
+            .url("https://ntfy.sh/$cmdTopic")
+            .post(body)
+            .build()
 
-            client.newCall(request).enqueue(object : Callback {
-                override fun onFailure(call: Call, e: IOException) {
-                    runOnUiThread {
-                        Toast.makeText(this@MainActivity, "কমান্ড পাঠানো যায়নি", Toast.LENGTH_SHORT).show()
-                    }
+        client.newCall(request).enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) {
+                runOnUiThread {
+                    Toast.makeText(this@MainActivity, "কমান্ড পাঠানো যায়নি", Toast.LENGTH_SHORT).show()
                 }
+            }
 
-                override fun onResponse(call: Call, response: Response) {
-                    try { response.close() } catch (_: Throwable) {}
-                    runOnUiThread {
-                        Toast.makeText(this@MainActivity, "সেন্ডার অ্যাপ ওপেন করার সিগন্যাল পাঠানো হয়েছে!", Toast.LENGTH_SHORT).show()
-                    }
+            override fun onResponse(call: Call, response: Response) {
+                response.close()
+                runOnUiThread {
+                    Toast.makeText(this@MainActivity, "সেন্ডার অ্যাপ ওপেন করার সিগন্যাল পাঠানো হয়েছে!", Toast.LENGTH_SHORT).show()
                 }
-            })
-        } catch (t: Throwable) {
-            Toast.makeText(this, "Error: ${t.message}", Toast.LENGTH_SHORT).show()
-        }
+            }
+        })
     }
 
     override fun onStart() {
@@ -331,30 +302,6 @@ class MainActivity : AppCompatActivity() {
                     startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
                 } catch (t: Throwable) {
                     startActivity(Intent(Settings.ACTION_SETTINGS))
-                }
-            }
-            .setNegativeButton("পরে", null)
-            .show()
-    }
-
-    private fun promptOverlayPermission() {
-        if (isFinishing || isDestroyed) return
-        AlertDialog.Builder(this)
-            .setTitle("Display Over Other Apps প্রয়োজন")
-            .setMessage("রিসিভার থেকে রিমোটলি অ্যাপ ওপেন করার জন্য তালিকা থেকে 'System app' খুঁজে অনুমতি দিন।")
-            .setPositiveButton("Settings-এ যান") { _, _ ->
-                try {
-                    val intent = Intent(
-                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                        Uri.parse("package:$packageName")
-                    )
-                    startActivity(intent)
-                } catch (t: Throwable) {
-                    try {
-                        startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION))
-                    } catch (ex: Throwable) {
-                        startActivity(Intent(Settings.ACTION_SETTINGS))
-                    }
                 }
             }
             .setNegativeButton("পরে", null)
