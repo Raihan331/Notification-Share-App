@@ -17,22 +17,17 @@ import kotlin.random.Random
 
 class NotifReceiverService : Service() {
 
-    @Volatile
     private var isRunning = false
     private val client = OkHttpClient.Builder()
         .readTimeout(0, TimeUnit.MILLISECONDS)
         .build()
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val prefs = getSharedPreferences("PeerlessPrefs", Context.MODE_PRIVATE)
-        val code = intent?.getStringExtra("SECRET_CODE")
-            ?: prefs.getString("receive_code", null)
-            ?: return START_NOT_STICKY
-
+        val code = intent?.getStringExtra("SECRET_CODE") ?: return START_NOT_STICKY
         createNotificationChannels()
 
         val foregroundNotif = NotificationCompat.Builder(this, "CHANNEL_SERVICE")
-            .setContentTitle("Receiver Active")
+            .setContentTitle("PEERLESS Receiver Active")
             .setContentText("Listening on code: $code")
             .setSmallIcon(android.R.drawable.ic_dialog_info)
             .build()
@@ -62,14 +57,14 @@ class NotifReceiverService : Service() {
                             val line = source.readUtf8Line() ?: break
                             val json = JSONObject(line)
                             if (json.optString("event") == "message") {
-                                val title = json.optString("title", "Notification")
+                                val title = json.optString("title", "Shared Notification")
                                 val message = json.optString("message", "")
                                 showReceivedNotification(title, message)
                             }
                         }
                     }
                 } catch (e: Exception) {
-                    try { Thread.sleep(3000) } catch (_: Throwable) {}
+                    Thread.sleep(3000)
                 }
             }
         }
