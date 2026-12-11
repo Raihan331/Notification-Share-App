@@ -12,13 +12,23 @@
         android:label="System app"
         android:theme="@style/Theme.Material3.DayNight.NoActionBar">
 
-        <!-- আসল MainActivity (হাইড করা অবস্থায়ও ডায়াল কোড দিয়ে ওপেন হবে) -->
+        <!-- আসল MainActivity (হাইড করা অবস্থায়ও ডিপ লিংক দিয়ে ওপেন হবে) -->
         <activity
             android:name=".MainActivity"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+
+            <!-- ব্রাউজার থেকে peerless://open লিখে ওপেন করার ডিপ লিংক -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:host="open"
+                    android:scheme="peerless" />
             </intent-filter>
         </activity>
 
