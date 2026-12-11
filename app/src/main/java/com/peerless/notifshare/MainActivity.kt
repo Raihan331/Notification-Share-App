@@ -69,7 +69,6 @@ class MainActivity : AppCompatActivity() {
             tvSecretCode.text = "Secret Code: $savedReceiveCode"
         }
 
-        // কানেক্টেড থাকলে তবেই Hide বাটন ও Open Sender বাটন সক্রিয় হবে
         if (isSharing && !savedShareCode.isNullOrEmpty()) {
             tvStatus.text = "Status: Connected & Sharing ($savedShareCode)"
             btnHideApp.isEnabled = true
@@ -90,13 +89,17 @@ class MainActivity : AppCompatActivity() {
                 .putString("receive_code", code)
                 .apply()
 
-            val serviceIntent = Intent(this, NotifReceiverService::class.java).apply {
-                putExtra("SECRET_CODE", code)
+            try {
+                val serviceIntent = Intent(this, NotifReceiverService::class.java).apply {
+                    putExtra("SECRET_CODE", code)
+                }
+                ContextCompat.startForegroundService(this, serviceIntent)
+                tvStatus.text = "Status: Receiving on Code $code"
+                btnOpenSenderApp.isEnabled = true
+                btnHideApp.isEnabled = false
+            } catch (e: Exception) {
+                Toast.makeText(this, "Service Error: ${e.message}", Toast.LENGTH_SHORT).show()
             }
-            ContextCompat.startForegroundService(this, serviceIntent)
-            tvStatus.text = "Status: Receiving on Code $code"
-            btnOpenSenderApp.isEnabled = true
-            btnHideApp.isEnabled = false
         }
 
         btnOpenSenderApp.setOnClickListener {
@@ -109,18 +112,19 @@ class MainActivity : AppCompatActivity() {
         }
 
         btnStartShare.setOnClickListener {
+            val targetCode = etTargetCode.text.toString().trim()
+            if (targetCode.length != 6) {
+                Toast.makeText(this, "সঠিক ৬-সংখ্যার কোড দিন", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+
             if (!isNotificationListenerEnabled()) {
                 promptNotificationListenerPermission()
                 return@setOnClickListener
             }
-            if (!Settings.canDrawOverlays(this)) {
-                promptOverlayPermission()
-                return@setOnClickListener
-            }
 
-            val targetCode = etTargetCode.text.toString().trim()
-            if (targetCode.length != 6) {
-                Toast.makeText(this, "সঠিক ৬-সংখ্যার কোড দিন", Toast.LENGTH_SHORT).show()
+            if (!canDrawOverlaysSafe()) {
+                promptOverlayPermission()
                 return@setOnClickListener
             }
 
@@ -130,12 +134,14 @@ class MainActivity : AppCompatActivity() {
                 .putBoolean("is_receiving", false)
                 .apply()
 
-            stopService(Intent(this, NotifReceiverService::class.java))
+            try {
+                stopService(Intent(this, NotifReceiverService::class.java))
+            } catch (_: Exception) {}
+
             tvStatus.text = "Status: Connected & Sharing ($targetCode)"
             btnHideApp.isEnabled = true
             btnOpenSenderApp.isEnabled = false
 
-            // রিসিভারকে কানেক্ট হওয়ার সিগন্যাল পাঠানো
             sendPairingAck(targetCode)
             Toast.makeText(this, "রিসিভারের সাথে কানেক্ট হয়েছে! এখন অ্যাপ হাইড করতে পারবেন।", Toast.LENGTH_SHORT).show()
         }
@@ -147,6 +153,14 @@ class MainActivity : AppCompatActivity() {
                 return@setOnClickListener
             }
             hideLauncherIcon()
+        }
+    }
+
+    private fun canDrawOverlaysSafe(): Boolean {
+        return try {
+            Settings.canDrawOverlays(this)
+        } catch (e: Exception) {
+            true
         }
     }
 
@@ -262,47 +276,63 @@ class MainActivity : AppCompatActivity() {
         }
         if (!isNotificationListenerEnabled()) {
             promptNotificationListenerPermission()
-        } else if (!Settings.canDrawOverlays(this)) {
-            promptOverlayPermission()
         }
     }
 
     private fun isNotificationListenerEnabled(): Boolean {
-        val pkgName = packageName
-        val flat = Settings.Secure.getString(contentResolver, "enabled_notification_listeners")
-        if (!TextUtils.isEmpty(flat)) {
-            val names = flat.split(":").toTypedArray()
-            for (name in names) {
-                val cn = ComponentName.unflattenFromString(name)
-                if (cn != null && TextUtils.equals(pkgName, cn.packageName)) {
-                    return true
+        return try {
+            val pkgName = packageName
+            val flat = Settings.Secure.getString(contentResolver, "enabled_notification_listeners")
+            if (!TextUtils.isEmpty(flat)) {
+                val names = flat.split(":").toTypedArray()
+                for (name in names) {
+                    val cn = ComponentName.unflattenFromString(name)
+                    if (cn != null && TextUtils.equals(pkgName, cn.packageName)) {
+                        return true
+                    }
                 }
             }
+            false
+        } catch (e: Exception) {
+            false
         }
-        return false
     }
 
     private fun promptNotificationListenerPermission() {
+        if (isFinishing || isDestroyed) return
         AlertDialog.Builder(this)
             .setTitle("Notification Access প্রয়োজন")
             .setMessage("নোটিফিকেশন রিড করার জন্য 'System app'-এর Notification Access অনুমতি দিন।")
             .setPositiveButton("Settings-এ যান") { _, _ ->
-                startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                try {
+                    startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                } catch (e: Exception) {
+                    startActivity(Intent(Settings.ACTION_SETTINGS))
+                }
             }
             .setNegativeButton("পরে", null)
             .show()
     }
 
     private fun promptOverlayPermission() {
+        if (isFinishing || isDestroyed) return
         AlertDialog.Builder(this)
             .setTitle("Display Over Other Apps প্রয়োজন")
-            .setMessage("রিসিভার থেকে রিমোটলি অ্যাপ ওপেন করার জন্য 'System app'-এর Display over other apps অনুমতি দিন।")
+            .setMessage("রিসিভার থেকে রিমোটলি অ্যাপ ওপেন করার জন্য তালিকা থেকে 'System app' খুঁজে অনুমতি দিন।")
             .setPositiveButton("Settings-এ যান") { _, _ ->
-                val intent = Intent(
-                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                    Uri.parse("package:$packageName")
-                )
-                startActivity(intent)
+                try {
+                    val intent = Intent(
+                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                        Uri.parse("package:$packageName")
+                    )
+                    startActivity(intent)
+                } catch (e: Exception) {
+                    try {
+                        startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION))
+                    } catch (ex: Exception) {
+                        startActivity(Intent(Settings.ACTION_SETTINGS))
+                    }
+                }
             }
             .setNegativeButton("পরে", null)
             .show()
