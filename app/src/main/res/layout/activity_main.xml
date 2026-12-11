@@ -54,6 +54,14 @@
                     android:layout_height="wrap_content"
                     android:text="Start Receive Mode" />
 
+                <Button
+                    android:id="@+id/btnOpenSenderApp"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Open Sender Hidden App"
+                    android:enabled="false"
+                    android:layout_marginTop="8dp" />
+
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
@@ -122,7 +130,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="হাইড করার পর পুনরায় ওপেন করতে ডায়াল প্যাডে *#*#7337#*#* ডায়াল করুন।"
+                    android:text="রিসিভারের সাথে কানেক্ট হওয়ার পর এই বাটনটি সক্রিয় হবে।"
                     android:textSize="12sp"
                     android:layout_marginTop="4dp"
                     android:layout_marginBottom="10dp" />
@@ -131,6 +139,7 @@
                     android:id="@+id/btnHideApp"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:enabled="false"
                     android:text="Hide App Icon Now" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
