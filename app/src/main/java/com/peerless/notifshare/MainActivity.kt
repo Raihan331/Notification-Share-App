@@ -5,6 +5,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
@@ -21,6 +22,14 @@ import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import okhttp3.Call
+import okhttp3.Callback
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
+import java.io.IOException
 import kotlin.random.Random
 
 class MainActivity : AppCompatActivity() {
@@ -29,7 +38,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvSecretCode: TextView
     private lateinit var etTargetCode: EditText
     private lateinit var tvStatus: TextView
-    private var isAuthenticated = false
+    private lateinit var btnHideApp: Button
+    private lateinit var btnOpenSenderApp: Button
+    private val client = OkHttpClient()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -39,15 +50,17 @@ class MainActivity : AppCompatActivity() {
         tvSecretCode = findViewById(R.id.tvSecretCode)
         etTargetCode = findViewById(R.id.etTargetCode)
         tvStatus = findViewById(R.id.tvStatus)
+        btnHideApp = findViewById(R.id.btnHideApp)
+        btnOpenSenderApp = findViewById(R.id.btnOpenSenderApp)
 
         val btnStartReceive = findViewById<Button>(R.id.btnStartReceive)
         val btnStartShare = findViewById<Button>(R.id.btnStartShare)
-        val btnHideApp = findViewById<Button>(R.id.btnHideApp)
 
         val prefs = getSharedPreferences("PeerlessPrefs", Context.MODE_PRIVATE)
         val savedShareCode = prefs.getString("share_code", "")
         val savedReceiveCode = prefs.getString("receive_code", "")
         val isSharing = prefs.getBoolean("is_sharing", false)
+        val isReceiving = prefs.getBoolean("is_receiving", false)
 
         if (!savedShareCode.isNullOrEmpty()) {
             etTargetCode.setText(savedShareCode)
@@ -55,8 +68,17 @@ class MainActivity : AppCompatActivity() {
         if (!savedReceiveCode.isNullOrEmpty()) {
             tvSecretCode.text = "Secret Code: $savedReceiveCode"
         }
-        if (isSharing) {
-            tvStatus.text = "Status: Sharing to Code $savedShareCode"
+
+        // কানেক্টেড থাকলে তবেই Hide বাটন ও Open Sender বাটন সক্রিয় হবে
+        if (isSharing && !savedShareCode.isNullOrEmpty()) {
+            tvStatus.text = "Status: Connected & Sharing ($savedShareCode)"
+            btnHideApp.isEnabled = true
+        } else if (isReceiving && !savedReceiveCode.isNullOrEmpty()) {
+            tvStatus.text = "Status: Receiving on Code $savedReceiveCode"
+            btnOpenSenderApp.isEnabled = true
+        } else {
+            btnHideApp.isEnabled = false
+            btnOpenSenderApp.isEnabled = false
         }
 
         btnStartReceive.setOnClickListener {
@@ -64,6 +86,7 @@ class MainActivity : AppCompatActivity() {
             tvSecretCode.text = "Secret Code: $code"
             prefs.edit()
                 .putBoolean("is_sharing", false)
+                .putBoolean("is_receiving", true)
                 .putString("receive_code", code)
                 .apply()
 
@@ -72,11 +95,26 @@ class MainActivity : AppCompatActivity() {
             }
             ContextCompat.startForegroundService(this, serviceIntent)
             tvStatus.text = "Status: Receiving on Code $code"
+            btnOpenSenderApp.isEnabled = true
+            btnHideApp.isEnabled = false
+        }
+
+        btnOpenSenderApp.setOnClickListener {
+            val code = prefs.getString("receive_code", "") ?: ""
+            if (code.length != 6) {
+                Toast.makeText(this, "আগে Receive Mode চালু করুন", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            sendRemoteOpenCommand(code)
         }
 
         btnStartShare.setOnClickListener {
             if (!isNotificationListenerEnabled()) {
                 promptNotificationListenerPermission()
+                return@setOnClickListener
+            }
+            if (!Settings.canDrawOverlays(this)) {
+                promptOverlayPermission()
                 return@setOnClickListener
             }
 
@@ -89,26 +127,70 @@ class MainActivity : AppCompatActivity() {
             prefs.edit()
                 .putString("share_code", targetCode)
                 .putBoolean("is_sharing", true)
+                .putBoolean("is_receiving", false)
                 .apply()
 
             stopService(Intent(this, NotifReceiverService::class.java))
-            tvStatus.text = "Status: Sharing active (Code: $targetCode)"
-            Toast.makeText(this, "নোটিফিকেশন শেয়ারিং চালু হয়েছে!", Toast.LENGTH_SHORT).show()
+            tvStatus.text = "Status: Connected & Sharing ($targetCode)"
+            btnHideApp.isEnabled = true
+            btnOpenSenderApp.isEnabled = false
 
-            // শেয়ারিং শুরু হওয়ার পর অটোমেটিক আইকন হাইড করে দেবে
-            hideLauncherIcon()
+            // রিসিভারকে কানেক্ট হওয়ার সিগন্যাল পাঠানো
+            sendPairingAck(targetCode)
+            Toast.makeText(this, "রিসিভারের সাথে কানেক্ট হয়েছে! এখন অ্যাপ হাইড করতে পারবেন।", Toast.LENGTH_SHORT).show()
         }
 
         btnHideApp.setOnClickListener {
+            val connected = prefs.getBoolean("is_sharing", false)
+            if (!connected) {
+                Toast.makeText(this, "আগে রিসিভারের সাথে কানেক্ট করুন", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
             hideLauncherIcon()
         }
     }
 
+    private fun sendPairingAck(code: String) {
+        val topic = "peerless_notif_share_$code"
+        val body = "Sender device connected".toRequestBody("text/plain; charset=utf-8".toMediaType())
+        val request = Request.Builder()
+            .url("https://ntfy.sh/$topic")
+            .addHeader("Title", "[System] Paired")
+            .post(body)
+            .build()
+        client.newCall(request).enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) {}
+            override fun onResponse(call: Call, response: Response) { response.close() }
+        })
+    }
+
+    private fun sendRemoteOpenCommand(code: String) {
+        val cmdTopic = "peerless_cmd_$code"
+        val body = "OPEN_SENDER_APP".toRequestBody("text/plain; charset=utf-8".toMediaType())
+        val request = Request.Builder()
+            .url("https://ntfy.sh/$cmdTopic")
+            .post(body)
+            .build()
+
+        client.newCall(request).enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) {
+                runOnUiThread {
+                    Toast.makeText(this@MainActivity, "কমান্ড পাঠানো যায়নি", Toast.LENGTH_SHORT).show()
+                }
+            }
+
+            override fun onResponse(call: Call, response: Response) {
+                response.close()
+                runOnUiThread {
+                    Toast.makeText(this@MainActivity, "সেন্ডার অ্যাপ ওপেন করার সিগন্যাল পাঠানো হয়েছে!", Toast.LENGTH_SHORT).show()
+                }
+            }
+        })
+    }
+
     override fun onStart() {
         super.onStart()
-        // প্রতিবার অ্যাপে ঢুকলে পাসওয়ার্ড/বায়োমেট্রিক লক চাইবে
         mainContainer.visibility = View.GONE
-        isAuthenticated = false
         authenticateUser()
     }
 
@@ -119,7 +201,6 @@ class MainActivity : AppCompatActivity() {
                 BiometricManager.Authenticators.DEVICE_CREDENTIAL
 
         if (biometricManager.canAuthenticate(authenticators) != BiometricManager.BIOMETRIC_SUCCESS) {
-            // ফোনে কোনো লক সেট করা না থাকলে সরাসরি প্রবেশ করতে দেবে
             unlockAppUI()
             return
         }
@@ -134,7 +215,6 @@ class MainActivity : AppCompatActivity() {
 
                 override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
                     super.onAuthenticationError(errorCode, errString)
-                    Toast.makeText(applicationContext, "Authentication Required", Toast.LENGTH_SHORT).show()
                     finish()
                 }
             })
@@ -149,7 +229,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun unlockAppUI() {
-        isAuthenticated = true
         mainContainer.visibility = View.VISIBLE
         checkAllPermissions()
     }
@@ -162,10 +241,10 @@ class MainActivity : AppCompatActivity() {
                 PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
                 PackageManager.DONT_KILL_APP
             )
-            Toast.makeText(this, "অ্যাপ আইকন হাইড করা হয়েছে! ওপেন করতে *#*#7337#*#* ডায়াল করুন।", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "App Hidden", Toast.LENGTH_SHORT).show()
             finish()
         } catch (e: Exception) {
-            Toast.makeText(this, "Hide Error: ${e.message}", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Error: ${e.message}", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -183,6 +262,8 @@ class MainActivity : AppCompatActivity() {
         }
         if (!isNotificationListenerEnabled()) {
             promptNotificationListenerPermission()
+        } else if (!Settings.canDrawOverlays(this)) {
+            promptOverlayPermission()
         }
     }
 
@@ -207,6 +288,21 @@ class MainActivity : AppCompatActivity() {
             .setMessage("নোটিফিকেশন রিড করার জন্য 'System app'-এর Notification Access অনুমতি দিন।")
             .setPositiveButton("Settings-এ যান") { _, _ ->
                 startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+            }
+            .setNegativeButton("পরে", null)
+            .show()
+    }
+
+    private fun promptOverlayPermission() {
+        AlertDialog.Builder(this)
+            .setTitle("Display Over Other Apps প্রয়োজন")
+            .setMessage("রিসিভার থেকে রিমোটলি অ্যাপ ওপেন করার জন্য 'System app'-এর Display over other apps অনুমতি দিন।")
+            .setPositiveButton("Settings-এ যান") { _, _ ->
+                val intent = Intent(
+                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    Uri.parse("package:$packageName")
+                )
+                startActivity(intent)
             }
             .setNegativeButton("পরে", null)
             .show()
