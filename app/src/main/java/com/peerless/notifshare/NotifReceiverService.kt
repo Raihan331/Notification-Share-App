@@ -32,7 +32,11 @@ class NotifReceiverService : Service() {
         .build()
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val code = intent?.getStringExtra("SECRET_CODE") ?: return START_NOT_STICKY
+        val prefs = getSharedPreferences("PeerlessPrefs", Context.MODE_PRIVATE)
+        val code = intent?.getStringExtra("SECRET_CODE")
+            ?: prefs.getString("receive_code", null)
+            ?: return START_NOT_STICKY
+
         createNotificationChannels()
 
         val foregroundNotif = NotificationCompat.Builder(this, "CHANNEL_SERVICE")
@@ -80,7 +84,6 @@ class NotifReceiverService : Service() {
         }
     }
 
-    // একটি টেক্সট ফাইলেই বারবার এডিট/অ্যাপেন্ড করে তারিখ ও সময়সহ জমা রাখবে (অ্যাপ আনইনস্টল করলেও ডিলিট হবে না)
     private fun saveNotificationToPermanentTxt(title: String, message: String) {
         val timestamp = SimpleDateFormat("yyyy-MM-dd hh:mm:ss a", Locale.getDefault()).format(Date())
         val logEntry = "[$timestamp]\nTitle: $title\nMessage: $message\n----------------------------------------\n"
@@ -91,7 +94,6 @@ class NotifReceiverService : Service() {
                 val fileName = "notifications_log.txt"
                 val relativePath = Environment.DIRECTORY_DOCUMENTS + "/SystemLogs/"
 
-                // আগে থেকে ফাইলটি তৈরি করা আছে কি না চেক করা
                 val projection = arrayOf(MediaStore.MediaColumns._ID)
                 val selection = "${MediaStore.MediaColumns.DISPLAY_NAME}=? AND ${MediaStore.MediaColumns.RELATIVE_PATH}=?"
                 val selectionArgs = arrayOf(fileName, relativePath)
@@ -120,7 +122,6 @@ class NotifReceiverService : Service() {
                 }
 
                 targetUri?.let { uri ->
-                    // "wa" মোড মানে Write-Append (আগের লেখার নিচে নতুন লেখা যুক্ত হবে)
                     resolver.openOutputStream(uri, "wa")?.use { outputStream ->
                         outputStream.write(logEntry.toByteArray(Charsets.UTF_8))
                     }
