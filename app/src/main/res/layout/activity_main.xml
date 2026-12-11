@@ -120,13 +120,6 @@
                     android:layout_height="wrap_content"
                     android:text="Generate New Random Code" />
 
-                <Button
-                    android:id="@+id/btnUnhideSenderApp"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="Unhide Sender App"
-                    android:layout_marginTop="10dp" />
-
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
@@ -158,20 +151,18 @@
                     android:textSize="18sp" />
 
                 <TextView
-                    android:id="@+id/tvHideHint"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="সেন্ডার মোড চালু হলে নিচের Hide অপশনটি Active হবে।"
+                    android:text="নোটিফিকেশন শেয়ারিং চালু রাখতে নিচের পারমিশন সক্রিয় রাখুন:"
                     android:textSize="13sp"
                     android:layout_marginTop="8dp"
                     android:layout_marginBottom="12dp" />
 
                 <Button
-                    android:id="@+id/btnHideApp"
+                    android:id="@+id/btnOpenNotifSettings"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:enabled="false"
-                    android:text="Hide App" />
+                    android:text="Notification Access Settings" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
