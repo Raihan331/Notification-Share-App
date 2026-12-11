@@ -46,7 +46,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvSecretCode: TextView
     private lateinit var etTargetCode: EditText
     private lateinit var tvStatus: TextView
-    private lateinit var btnHideApp: Button
 
     private val client = OkHttpClient()
 
@@ -62,7 +61,6 @@ class MainActivity : AppCompatActivity() {
         tvSecretCode = findViewById(R.id.tvSecretCode)
         etTargetCode = findViewById(R.id.etTargetCode)
         tvStatus = findViewById(R.id.tvStatus)
-        btnHideApp = findViewById(R.id.btnHideApp)
 
         val btnMenuSend = findViewById<Button>(R.id.btnMenuSend)
         val btnMenuReceive = findViewById<Button>(R.id.btnMenuReceive)
@@ -70,7 +68,7 @@ class MainActivity : AppCompatActivity() {
 
         val btnStartShare = findViewById<Button>(R.id.btnStartShare)
         val btnGenerateNewCode = findViewById<Button>(R.id.btnGenerateNewCode)
-        val btnUnhideSenderApp = findViewById<Button>(R.id.btnUnhideSenderApp)
+        val btnOpenNotifSettings = findViewById<Button>(R.id.btnOpenNotifSettings)
 
         val prefs = getSharedPreferences("PeerlessPrefs", Context.MODE_PRIVATE)
         val savedShareCode = prefs.getString("share_code", "")
@@ -87,22 +85,16 @@ class MainActivity : AppCompatActivity() {
 
         if (isSharing && !savedShareCode.isNullOrEmpty()) {
             tvStatus.text = "Status: Sender Active (Code: $savedShareCode)"
-            btnHideApp.isEnabled = true
         } else if (isReceiving && !savedReceiveCode.isNullOrEmpty()) {
             tvStatus.text = "Status: Receiver Active (Code: $savedReceiveCode)"
-            btnHideApp.isEnabled = false
-        } else {
-            btnHideApp.isEnabled = false
         }
 
-        // ১. Send Notification বাটনে চাপলে কোড লেখার অপশন আসবে
         btnMenuSend.setOnClickListener {
             cardSendPanel.visibility = View.VISIBLE
             cardReceivePanel.visibility = View.GONE
             cardSettingsPanel.visibility = View.GONE
         }
 
-        // ২. Receive Notification বাটনে চাপলে Random Code আসবে ও রিসিভ সার্ভিস চালু হবে
         btnMenuReceive.setOnClickListener {
             hideKeyboard()
             cardSendPanel.visibility = View.GONE
@@ -116,34 +108,26 @@ class MainActivity : AppCompatActivity() {
             startReceiveModeWithCode(code)
         }
 
-        // ৩. Settings বাটনে চাপলে Hide অপশন দেখাবে (সেন্ডার মোড চালু থাকলে Active থাকবে)
         btnMenuSettings.setOnClickListener {
             hideKeyboard()
             cardSendPanel.visibility = View.GONE
             cardReceivePanel.visibility = View.GONE
             cardSettingsPanel.visibility = View.VISIBLE
-
-            val senderActive = prefs.getBoolean("is_sharing", false)
-            btnHideApp.isEnabled = senderActive
         }
 
-        // নতুন র‍্যান্ডম কোড জেনারেট বাটন
+        btnOpenNotifSettings.setOnClickListener {
+            try {
+                startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+            } catch (t: Throwable) {
+                startActivity(Intent(Settings.ACTION_SETTINGS))
+            }
+        }
+
         btnGenerateNewCode.setOnClickListener {
             val newCode = Random.nextInt(100000, 999999).toString()
             startReceiveModeWithCode(newCode)
         }
 
-        // সেন্ডারের হিডেন অ্যাপ Unhide করার রিমোট বাটন
-        btnUnhideSenderApp.setOnClickListener {
-            val code = prefs.getString("receive_code", "") ?: ""
-            if (code.length != 6) {
-                Toast.makeText(this, "আগে Receive Notification চালু করুন", Toast.LENGTH_SHORT).show()
-                return@setOnClickListener
-            }
-            sendUnhideCommandToSender(code)
-        }
-
-        // সেন্ডার কানেক্ট বাটন
         btnStartShare.setOnClickListener {
             hideKeyboard()
 
@@ -165,22 +149,10 @@ class MainActivity : AppCompatActivity() {
                 .apply()
 
             tvStatus.text = "Status: Sender Active (Code: $targetCode)"
-            btnHideApp.isEnabled = true
 
-            // সেন্ডার ফোনে কানেক্টেড নোটিফিকেশন দেখাবে এবং রিসিভারকেও কানেক্ট সিগন্যাল পাঠাবে
             showLocalNotification("System app Connected", "Receiver (Code: $targetCode)-এর সাথে সফলভাবে কানেক্ট হয়েছে।")
             sendConnectSignalToReceiver(targetCode)
-            Toast.makeText(this, "Connected! এখন Settings থেকে App Hide করতে পারবেন।", Toast.LENGTH_SHORT).show()
-        }
-
-        // Settings-এর Hide App বাটন
-        btnHideApp.setOnClickListener {
-            val senderActive = prefs.getBoolean("is_sharing", false)
-            if (!senderActive) {
-                Toast.makeText(this, "আগে Send Notification মোড চালু করুন", Toast.LENGTH_SHORT).show()
-                return@setOnClickListener
-            }
-            hideLauncherIcon()
+            Toast.makeText(this, "Connected & Sending Started!", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -198,7 +170,6 @@ class MainActivity : AppCompatActivity() {
         }
         ContextCompat.startForegroundService(this, serviceIntent)
         tvStatus.text = "Status: Receiver Active (Code: $code)"
-        btnHideApp.isEnabled = false
     }
 
     private fun sendConnectSignalToReceiver(code: String) {
@@ -213,30 +184,6 @@ class MainActivity : AppCompatActivity() {
             override fun onFailure(call: Call, e: IOException) {}
             override fun onResponse(call: Call, response: Response) {
                 response.close()
-            }
-        })
-    }
-
-    private fun sendUnhideCommandToSender(code: String) {
-        val cmdTopic = "peerless_cmd_$code"
-        val body = "UNHIDE_SENDER_APP".toRequestBody("text/plain; charset=utf-8".toMediaType())
-        val request = Request.Builder()
-            .url("https://ntfy.sh/$cmdTopic")
-            .post(body)
-            .build()
-
-        client.newCall(request).enqueue(object : Callback {
-            override fun onFailure(call: Call, e: IOException) {
-                runOnUiThread {
-                    Toast.makeText(this@MainActivity, "সিগন্যাল পাঠানো যায়নি", Toast.LENGTH_SHORT).show()
-                }
-            }
-
-            override fun onResponse(call: Call, response: Response) {
-                response.close()
-                runOnUiThread {
-                    Toast.makeText(this@MainActivity, "সেন্ডারের অ্যাপ Unhide করার সিগন্যাল পাঠানো হয়েছে!", Toast.LENGTH_SHORT).show()
-                }
             }
         })
     }
@@ -310,21 +257,6 @@ class MainActivity : AppCompatActivity() {
     private fun unlockAppUI() {
         mainContainer.visibility = View.VISIBLE
         checkAllPermissions()
-    }
-
-    private fun hideLauncherIcon() {
-        try {
-            val aliasComponent = ComponentName(this, "$packageName.LauncherAlias")
-            packageManager.setComponentEnabledSetting(
-                aliasComponent,
-                PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
-                PackageManager.DONT_KILL_APP
-            )
-            Toast.makeText(this, "App is hidden", Toast.LENGTH_SHORT).show()
-            finish()
-        } catch (t: Throwable) {
-            Toast.makeText(this, "Error: ${t.message}", Toast.LENGTH_SHORT).show()
-        }
     }
 
     private fun checkAllPermissions() {
