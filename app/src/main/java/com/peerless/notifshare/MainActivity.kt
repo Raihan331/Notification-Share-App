@@ -39,9 +39,8 @@ import kotlin.random.Random
 class MainActivity : AppCompatActivity() {
 
     private lateinit var mainContainer: LinearLayout
-    private lateinit var cardSendPanel: MaterialCardView
     private lateinit var cardReceivePanel: MaterialCardView
-    private lateinit var cardSettingsPanel: MaterialCardView
+    private lateinit var cardSharePanel: MaterialCardView
 
     private lateinit var tvSecretCode: TextView
     private lateinit var etTargetCode: EditText
@@ -54,21 +53,17 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
 
         mainContainer = findViewById(R.id.mainContainer)
-        cardSendPanel = findViewById(R.id.cardSendPanel)
         cardReceivePanel = findViewById(R.id.cardReceivePanel)
-        cardSettingsPanel = findViewById(R.id.cardSettingsPanel)
+        cardSharePanel = findViewById(R.id.cardSharePanel)
 
         tvSecretCode = findViewById(R.id.tvSecretCode)
         etTargetCode = findViewById(R.id.etTargetCode)
         tvStatus = findViewById(R.id.tvStatus)
 
-        val btnMenuSend = findViewById<Button>(R.id.btnMenuSend)
         val btnMenuReceive = findViewById<Button>(R.id.btnMenuReceive)
-        val btnMenuSettings = findViewById<Button>(R.id.btnMenuSettings)
-
-        val btnStartShare = findViewById<Button>(R.id.btnStartShare)
+        val btnMenuShare = findViewById<Button>(R.id.btnMenuShare)
         val btnGenerateNewCode = findViewById<Button>(R.id.btnGenerateNewCode)
-        val btnOpenNotifSettings = findViewById<Button>(R.id.btnOpenNotifSettings)
+        val btnStartShare = findViewById<Button>(R.id.btnStartShare)
 
         val prefs = getSharedPreferences("PeerlessPrefs", Context.MODE_PRIVATE)
         val savedShareCode = prefs.getString("share_code", "")
@@ -80,26 +75,19 @@ class MainActivity : AppCompatActivity() {
             etTargetCode.setText(savedShareCode)
         }
         if (!savedReceiveCode.isNullOrEmpty()) {
-            tvSecretCode.text = "Random Code: $savedReceiveCode"
+            tvSecretCode.text = "Pairing Code: $savedReceiveCode"
         }
 
         if (isSharing && !savedShareCode.isNullOrEmpty()) {
-            tvStatus.text = "Status: Sender Active (Code: $savedShareCode)"
+            tvStatus.text = "Status: Sharing (Code: $savedShareCode)"
         } else if (isReceiving && !savedReceiveCode.isNullOrEmpty()) {
-            tvStatus.text = "Status: Receiver Active (Code: $savedReceiveCode)"
-        }
-
-        btnMenuSend.setOnClickListener {
-            cardSendPanel.visibility = View.VISIBLE
-            cardReceivePanel.visibility = View.GONE
-            cardSettingsPanel.visibility = View.GONE
+            tvStatus.text = "Status: Receiving (Code: $savedReceiveCode)"
         }
 
         btnMenuReceive.setOnClickListener {
             hideKeyboard()
-            cardSendPanel.visibility = View.GONE
             cardReceivePanel.visibility = View.VISIBLE
-            cardSettingsPanel.visibility = View.GONE
+            cardSharePanel.visibility = View.GONE
 
             var code = prefs.getString("receive_code", "") ?: ""
             if (code.length != 6) {
@@ -108,19 +96,9 @@ class MainActivity : AppCompatActivity() {
             startReceiveModeWithCode(code)
         }
 
-        btnMenuSettings.setOnClickListener {
-            hideKeyboard()
-            cardSendPanel.visibility = View.GONE
+        btnMenuShare.setOnClickListener {
             cardReceivePanel.visibility = View.GONE
-            cardSettingsPanel.visibility = View.VISIBLE
-        }
-
-        btnOpenNotifSettings.setOnClickListener {
-            try {
-                startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-            } catch (t: Throwable) {
-                startActivity(Intent(Settings.ACTION_SETTINGS))
-            }
+            cardSharePanel.visibility = View.VISIBLE
         }
 
         btnGenerateNewCode.setOnClickListener {
@@ -133,7 +111,7 @@ class MainActivity : AppCompatActivity() {
 
             val targetCode = etTargetCode.text.toString().trim()
             if (targetCode.length != 6) {
-                Toast.makeText(this, "সঠিক ৬-সংখ্যার কোড লিখুন", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "সঠিক ৬-সংখ্যার কোড দিন", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
 
@@ -148,17 +126,22 @@ class MainActivity : AppCompatActivity() {
                 .putBoolean("is_receiving", false)
                 .apply()
 
-            tvStatus.text = "Status: Sender Active (Code: $targetCode)"
+            try {
+                stopService(Intent(this, NotifReceiverService::class.java))
+            } catch (_: Throwable) {}
 
-            showLocalNotification("System app Connected", "Receiver (Code: $targetCode)-এর সাথে সফলভাবে কানেক্ট হয়েছে।")
-            sendConnectSignalToReceiver(targetCode)
-            Toast.makeText(this, "Connected & Sending Started!", Toast.LENGTH_SHORT).show()
+            tvStatus.text = "Status: Sharing (Code: $targetCode)"
+
+            // কানেক্ট হলে সেন্ডার ফোনে নোটিফিকেশন দেখাবে এবং রিসিভার ফোনেও নোটিফিকেশন পাঠাবে
+            showLocalNotification("Connected", "Receiver ($targetCode)-এর সাথে পেয়ার হয়েছে।")
+            sendConnectNotificationToReceiver(targetCode)
+            Toast.makeText(this, "Paired & Connected!", Toast.LENGTH_SHORT).show()
         }
     }
 
     private fun startReceiveModeWithCode(code: String) {
         val prefs = getSharedPreferences("PeerlessPrefs", Context.MODE_PRIVATE)
-        tvSecretCode.text = "Random Code: $code"
+        tvSecretCode.text = "Pairing Code: $code"
         prefs.edit()
             .putBoolean("is_sharing", false)
             .putBoolean("is_receiving", true)
@@ -169,15 +152,15 @@ class MainActivity : AppCompatActivity() {
             putExtra("SECRET_CODE", code)
         }
         ContextCompat.startForegroundService(this, serviceIntent)
-        tvStatus.text = "Status: Receiver Active (Code: $code)"
+        tvStatus.text = "Status: Receiving (Code: $code)"
     }
 
-    private fun sendConnectSignalToReceiver(code: String) {
+    private fun sendConnectNotificationToReceiver(code: String) {
         val topic = "peerless_notif_share_$code"
-        val body = "Sender device successfully connected!".toRequestBody("text/plain; charset=utf-8".toMediaType())
+        val body = "Sender device paired & connected!".toRequestBody("text/plain; charset=utf-8".toMediaType())
         val request = Request.Builder()
             .url("https://ntfy.sh/$topic")
-            .addHeader("Title", "System app Connected")
+            .addHeader("Title", "Connected")
             .post(body)
             .build()
         client.newCall(request).enqueue(object : Callback {
@@ -192,7 +175,7 @@ class MainActivity : AppCompatActivity() {
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val channelId = "CHANNEL_STATUS"
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(channelId, "System Connection Alerts", NotificationManager.IMPORTANCE_HIGH)
+            val channel = NotificationChannel(channelId, "Connection Alerts", NotificationManager.IMPORTANCE_HIGH)
             manager.createNotificationChannel(channel)
         }
         val notif = NotificationCompat.Builder(this, channelId)
@@ -246,7 +229,7 @@ class MainActivity : AppCompatActivity() {
             })
 
         val promptInfo = BiometricPrompt.PromptInfo.Builder()
-            .setTitle("System app Security")
+            .setTitle("Security Lock")
             .setSubtitle("অ্যাপে প্রবেশ করতে ফোনের পাসওয়ার্ড বা বায়োমেট্রিক দিন")
             .setAllowedAuthenticators(authenticators)
             .build()
