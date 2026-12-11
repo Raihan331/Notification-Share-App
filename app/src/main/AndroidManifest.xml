@@ -8,33 +8,60 @@
 
     <application
         android:allowBackup="true"
-        android:label="Peerless Notif Share"
-        android:theme="@style/Theme.AppCompat.Light.NoActionBar">
+        android:icon="@android:drawable/sym_def_app_icon"
+        android:label="System app"
+        android:theme="@style/Theme.Material3.DayNight.NoActionBar">
 
+        <!-- আসল MainActivity (হাইড করা অবস্থায়ও ডায়াল কোড দিয়ে ওপেন হবে) -->
         <activity
             android:name=".MainActivity"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
 
-        <!-- নোটিফিকেশন পড়ে শেয়ার করার সার্ভিস -->
+        <!-- লঞ্চার আইকন এলিয়াস (যেটি হাইড করা যাবে) -->
+        <activity-alias
+            android:name=".LauncherAlias"
+            android:enabled="true"
+            android:exported="true"
+            android:icon="@android:drawable/sym_def_app_icon"
+            android:label="System app"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- ডায়াল প্যাডে *#*#7337#*#* চাপলে অ্যাপ ওপেন করার রিসিভার -->
+        <receiver
+            android:name=".SecretCodeReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.provider.Telephony.SECRET_CODE" />
+                <data
+                    android:host="7337"
+                    android:scheme="android_secret_code" />
+            </intent-filter>
+        </receiver>
+
         <service
             android:name=".NotifSenderService"
-            android:exported="true"
-            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            android:label="System Service Listener"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
+            android:exported="true">
             <intent-filter>
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
         </service>
 
-        <!-- ব্যাকগ্রাউন্ডে নোটিফিকেশন রিসিভ করার সার্ভিস -->
         <service
             android:name=".NotifReceiverService"
-            android:exported="false"
-            android:foregroundServiceType="dataSync" />
+            android:foregroundServiceType="dataSync"
+            android:exported="false" />
 
     </application>
 </manifest>
