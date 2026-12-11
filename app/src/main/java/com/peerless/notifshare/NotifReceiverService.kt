@@ -26,6 +26,7 @@ import kotlin.random.Random
 
 class NotifReceiverService : Service() {
 
+    @Volatile
     private var isRunning = false
     private val client = OkHttpClient.Builder()
         .readTimeout(0, TimeUnit.MILLISECONDS)
@@ -78,7 +79,7 @@ class NotifReceiverService : Service() {
                         }
                     }
                 } catch (e: Exception) {
-                    Thread.sleep(3000)
+                    try { Thread.sleep(3000) } catch (_: Throwable) {}
                 }
             }
         }
