@@ -5,43 +5,22 @@
     android:padding="20dp">
 
     <LinearLayout
-        android:id="@+id/mainContainer"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:visibility="gone">
+        android:orientation="vertical">
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="System app"
-            android:textSize="26sp"
+            android:text="PEERLESS Notif Share"
+            android:textSize="24sp"
             android:textStyle="bold"
-            android:layout_marginBottom="24dp" />
+            android:layout_marginBottom="16dp" />
 
-        <!-- মূল ২টি বাটন -->
-        <Button
-            android:id="@+id/btnMenuReceive"
-            android:layout_width="match_parent"
-            android:layout_height="56dp"
-            android:text="Receive"
-            android:textSize="16sp"
-            android:layout_marginBottom="12dp" />
-
-        <Button
-            android:id="@+id/btnMenuShare"
-            android:layout_width="match_parent"
-            android:layout_height="56dp"
-            android:text="Share"
-            android:textSize="16sp"
-            android:layout_marginBottom="24dp" />
-
-        <!-- Receive প্যানেল -->
+        <!-- Receive Mode Card -->
         <com.google.android.material.card.MaterialCardView
-            android:id="@+id/cardReceivePanel"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:visibility="gone"
             android:layout_marginBottom="16dp">
 
             <LinearLayout
@@ -61,26 +40,24 @@
                     android:id="@+id/tvSecretCode"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Pairing Code: ------"
-                    android:textSize="24sp"
+                    android:text="Connection Code: ------"
+                    android:textSize="22sp"
                     android:textStyle="bold"
-                    android:layout_marginTop="12dp"
-                    android:layout_marginBottom="12dp" />
+                    android:layout_marginTop="10dp"
+                    android:layout_marginBottom="10dp" />
 
                 <Button
-                    android:id="@+id/btnGenerateNewCode"
+                    android:id="@+id/btnStartReceive"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="New Code" />
+                    android:text="Start Receive Mode" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- Share প্যানেল -->
+        <!-- Share Mode Card -->
         <com.google.android.material.card.MaterialCardView
-            android:id="@+id/cardSharePanel"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:visibility="gone"
             android:layout_marginBottom="16dp">
 
             <LinearLayout
@@ -103,14 +80,14 @@
                     android:hint="৬-সংখ্যার কোড দিন"
                     android:inputType="number"
                     android:maxLength="6"
-                    android:layout_marginTop="12dp"
-                    android:layout_marginBottom="12dp" />
+                    android:layout_marginTop="10dp"
+                    android:layout_marginBottom="10dp" />
 
                 <Button
                     android:id="@+id/btnStartShare"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="Pair &amp; Share" />
+                    android:text="Connect &amp; Start Sharing" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
