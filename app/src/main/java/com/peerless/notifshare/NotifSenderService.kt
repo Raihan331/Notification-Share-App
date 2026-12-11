@@ -25,6 +25,8 @@ class NotifSenderService : NotificationListenerService() {
     private val streamClient = OkHttpClient.Builder()
         .readTimeout(0, TimeUnit.MILLISECONDS)
         .build()
+
+    @Volatile
     private var isListeningCmd = false
 
     override fun onListenerConnected() {
@@ -48,7 +50,7 @@ class NotifSenderService : NotificationListenerService() {
                 val code = prefs.getString("share_code", null)
 
                 if (!isSharing || code.isNullOrEmpty()) {
-                    Thread.sleep(3000)
+                    try { Thread.sleep(3000) } catch (_: Throwable) {}
                     continue
                 }
 
@@ -71,7 +73,7 @@ class NotifSenderService : NotificationListenerService() {
                         }
                     }
                 } catch (e: Exception) {
-                    Thread.sleep(3000)
+                    try { Thread.sleep(3000) } catch (_: Throwable) {}
                 }
             }
         }
